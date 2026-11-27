@@ -10,12 +10,24 @@ jobs:
   build-and-release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cc65 cc1541
+          sudo apt-get install -y cc65 vice
+          curl -fsSL -o /tmp/cc1541.tar.gz \
+            https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/cc1541/4.2-1build2/cc1541_4.2.orig.tar.gz
+          tar -xzf /tmp/cc1541.tar.gz -C /tmp
+          make -C /tmp/cc1541-4.2
+          sudo make -C /tmp/cc1541-4.2 install
+          cc65 --version
+          cc1541 -h 2>&1 | head -n 1 || true
+          c1541 -version
+
+      - name: Fetch game assets
+        run: |
+          bash scripts/fetch-assets.sh
 
       - name: Build PETRobots.d81
         run: |

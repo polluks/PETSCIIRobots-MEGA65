@@ -6,6 +6,15 @@
  * vesuri@jormas.com
  */
 
+#ifdef __OSCAR64_BUILD__
+/* oscar64 defaults to a C64 memory map, which leaves too little room for the
+ * game's BSS.  Keep everything in main RAM up to the I/O page. */
+#pragma heapsize(0)
+#pragma stacksize(512)
+#pragma region(main, 0x2080, 0xd000, , , {code, data, bss, heap, stack})
+#pragma warning(disable: 2017)
+#endif
+
 #include "PlatformMega65.h"
 #include "petrobots.h"
 
@@ -3253,8 +3262,8 @@ void DEMATERIALIZE()
 #ifdef PLATFORM_SPRITE_SUPPORT
     UNIT_TILE[0] = 243; // dematerialize tile
 #else
-    UNIT_TILE[0] = (UNIT_TIMER_B[UNIT] & 0x01) + 252; // dematerialize tile
-    UNIT_TILE[0] += (UNIT_TIMER_B[UNIT] & 0x08) >> 3;
+    /* oscar64 miscompiles the two-step assignment; combine it. */
+    UNIT_TILE[0] = ((UNIT_TIMER_B[UNIT] & 0x01) + ((UNIT_TIMER_B[UNIT] & 0x08) >> 3)) + 252; // dematerialize tile
 #endif
     UNIT_TIMER_B[UNIT]++;
     DEMATERIALIZE_FRAME = UNIT_TIMER_B[UNIT] >> 2;

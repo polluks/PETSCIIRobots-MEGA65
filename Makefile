@@ -8,51 +8,104 @@ COMPILER ?= cc65
 CC65 = cc65
 CL65 = cl65
 CA65 = ca65
-AR65 = ar65
-CC1541 = cc1541
+CC1541 ?= cc1541
+C1541 ?= c1541
 
 # Oscar64 Toolchain
 OSCAR64 ?= oscar64
 OSCAR_INC ?= /usr/local/include/oscar64
 
+# cc65 2.19 introduced the "mega65" target.  Use it for both compilation and
+# linking when available; older cc65 versions need the C64 runtime named
+# explicitly in the link step (and are not recommended; see README.md).
+CC65_VERSION := $(shell $(CC65) --version 2>&1 | sed -n 's/.*V\([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p' | head -n 1)
+CC65_MAJOR := $(word 1,$(CC65_VERSION))
+CC65_MINOR := $(word 2,$(CC65_VERSION))
+CC65_MODERN := $(shell echo '$(CC65_MAJOR) $(CC65_MINOR)' | awk '{ if ($$1 > 2 || ($$1 == 2 && $$2 >= 19)) print "yes"; else print "no" }')
+
+ifeq ($(CC65_MODERN),yes)
+CFLAGS_CC65 = -O -Oi -Or -Os -Cl -t mega65 -I include -I include/mega65
+CAFLAGS_CC65 = -t mega65
+LDFLAGS_CC65 = -t mega65 -C mega65.cfg
+EXTRA_LIBS =
+else
 CFLAGS_CC65 = -O -Oi -Or -Os -Cl -t c64 -I include -I include/mega65
-LDFLAGS_CC65 = -C mega65.cfg
+CAFLAGS_CC65 = -t c64
+LDFLAGS_CC65 = -t c64 -C mega65.cfg
+EXTRA_LIBS = c64.lib
+endif
 
 SRCS = src/petrobots.c src/PlatformMega65.c src/tileset_data.c
-OBJS = $(SRCS:.c=.o)
+CC65_SRCS = src/mega65_startup.s
+HEADERS = $(wildcard include/*.h include/mega65/*.h)
+OBJS = $(SRCS:.c=.o) $(CC65_SRCS:.s=.o)
 LIBS = lib/libmega65.a
 
 PRG = PETRobots.prg
 D81 = PETRobots.d81
 
+# The game loads all of these by name from the disk image.  Put the files in
+# assets/ before building the D81; see README.md.
+ASSET_DIR ?= assets
+ASSET_LIST = 'level-a' 'level-b' 'level-c' 'level-d' 'level-e' 'level-f' 'level-g' 'level-h' \
+	'level-i' 'level-j' 'level-k' 'level-l' 'level-m' 'level-n' \
+	'introscreen.iff' 'gamescreen.iff' 'gameover.iff' \
+	'mod.soundfx' 'mod.metal heads' 'mod.win' 'mod.lose' \
+	'mod.get psyched' 'mod.metallic bop' 'mod.robot attack' 'mod.rushin in'
+
 all: $(PRG) $(D81)
 
 ifeq ($(COMPILER),oscar64)
 
-$(PRG): $(SRCS)
-	$(OSCAR64) -tm=c64 -i=$(OSCAR_INC) -i=include -i=include/mega65 $(SRCS) -o=$@
+$(PRG): $(SRCS) $(HEADERS)
+	$(OSCAR64) -Os -tm=mega65 -D__OSCAR64_BUILD__ -i=$(OSCAR_INC) -i=include -i=include/mega65 $(SRCS) -o=$@
 
 else
 
 $(PRG): $(OBJS) $(LIBS)
-	$(CL65) $(LDFLAGS_CC65) -o $@ $(OBJS) $(LIBS)
+	$(CL65) $(LDFLAGS_CC65) -o $@ $(OBJS) $(LIBS) $(EXTRA_LIBS)
 
-%.o: %.c
+%.o: %.c $(HEADERS)
 	$(CL65) $(CFLAGS_CC65) -c $< -o $@
+
+%.o: %.s $(HEADERS)
+	$(CA65) $(CAFLAGS_CC65) $< -o $@
 
 endif
 
-$(D81): $(PRG)
-	$(CC1541) -n "petrobots" -i 65 $@
-	$(CC1541) -f petrobots -w $(PRG) $@
+fetch-assets:
+	@$(SHELL) scripts/fetch-assets.sh "$(ASSET_DIR)"
+
+check-assets:
+	@for asset in $(ASSET_LIST); do \
+		if [ ! -f "$(ASSET_DIR)/$$asset" ]; then \
+			echo "ERROR: required asset '$(ASSET_DIR)/$$asset' is missing." >&2; \
+			echo "Place it in '$(ASSET_DIR)/' (see README.md) before building $(D81)." >&2; \
+			exit 1; \
+		fi; \
+	done
+
+$(D81): $(PRG) check-assets
+	@command -v $(CC1541) >/dev/null 2>&1 || { echo "ERROR: $(CC1541) is required to build $(D81)." >&2; exit 1; }
+	@command -v $(C1541) >/dev/null 2>&1 || { echo "ERROR: $(C1541) is required to verify $(D81)." >&2; exit 1; }
+	@rm -f $@
+	@$(CC1541) -n "petrobots" -i 65 $@ >/dev/null
+	@$(CC1541) -f petrobots -w $(PRG) $@ >/dev/null
+	@for asset in $(ASSET_LIST); do \
+		$(CC1541) -f "$$asset" -w "$(ASSET_DIR)/$$asset" $@ >/dev/null || exit 1; \
+	done
+	@echo "Verifying disk directory with VICE c1541:"
+	@$(C1541) -attach $@ -list
 
 clean:
-	rm -f $(OBJS) $(PRG) $(D81)
+	rm -f $(OBJS) $(PRG) $(D81) $(PRG:.prg=.asm) $(PRG:.prg=.int) $(PRG:.prg=.lbl)
+	rm -rf release
 
-.PHONY: all clean
+release: $(D81)
+	@mkdir -p release
+	cp $(D81) release/$(D81)
+	@echo "Verifying release disk directory with VICE c1541:"
+	@$(C1541) -attach release/$(D81) -list
+	@echo "Created release/$(D81)"
 
-release: $(PRG)
-	mkdir -p release
-	$(CC1541) -n "petrobots" -i 65 release/PETRobots.d81
-	$(CC1541) -f petrobots -w $(PRG) release/PETRobots.d81
-	@echo "Created release/PETRobots.d81"
+.PHONY: all check-assets clean fetch-assets release

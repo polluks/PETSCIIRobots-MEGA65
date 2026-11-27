@@ -3,6 +3,9 @@
 *.d81
 *.map
 *.list
+PETRobots.asm
+PETRobots.int
+PETRobots.lbl
 build/
 bin/
 data/
