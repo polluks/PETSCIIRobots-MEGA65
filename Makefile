@@ -89,7 +89,9 @@ $(D81): $(PRG) check-assets
 	@command -v $(C1541) >/dev/null 2>&1 || { echo "ERROR: $(C1541) is required to verify $(D81)." >&2; exit 1; }
 	@rm -f $@
 	@$(CC1541) -n "petrobots" -i 65 $@ >/dev/null
-	@$(CC1541) -f AUTOBOOT.C65 -w $(PRG) $@ >/dev/null
+	@# Pass lowercase: cc1541 stores it as PETSCII uppercase ($41-$5A),
+	@# which is the AUTOBOOT.C65 name the MEGA65 boot ROM looks for.
+	@$(CC1541) -f autoboot.c65 -w $(PRG) $@ >/dev/null
 	@for asset in $(ASSET_LIST); do \
 		$(CC1541) -f "$$asset" -w "$(ASSET_DIR)/$$asset" $@ >/dev/null || exit 1; \
 	done
