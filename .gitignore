@@ -1,6 +1,5 @@
 *.o
 *.prg
-*.d81
 *.map
 *.list
 PETRobots.asm
