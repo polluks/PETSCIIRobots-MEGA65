@@ -16,9 +16,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential vice
-          # Ubuntu's packaged cc65 is older than 2.19 and lacks the mega65
-          # target.  Build the required release from upstream instead.
-          git clone --depth 1 --branch V2.19 https://github.com/cc65/cc65.git /tmp/cc65
+          # Ubuntu's packaged cc65 lacks the mega65 target, and even the V2.19
+          # release tag predates it.  Pin a known-good upstream commit that
+          # provides the mega65 target.
+          git init /tmp/cc65
+          git -C /tmp/cc65 remote add origin https://github.com/cc65/cc65.git
+          git -C /tmp/cc65 fetch --depth 1 origin d8a486acdef93ea1ba432a6a35b96cf1b797bda5
+          git -C /tmp/cc65 checkout FETCH_HEAD
           make -C /tmp/cc65 -j"$(nproc)"
           sudo make -C /tmp/cc65 install PREFIX=/usr/local
           curl -fsSL -o /tmp/cc1541.tar.gz \
@@ -27,6 +31,7 @@ jobs:
           make -C /tmp/cc1541-4.2
           sudo make -C /tmp/cc1541-4.2 install
           cc65 --version
+          cl65 --list-targets | grep -qw mega65
           cc1541 -h 2>&1 | head -n 1 || true
           c1541 -version
 

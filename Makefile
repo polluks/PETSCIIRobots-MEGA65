@@ -15,17 +15,16 @@ C1541 ?= c1541
 OSCAR64 ?= oscar64
 OSCAR_INC ?= /usr/local/include/oscar64
 
-# cc65 2.19 introduced the "mega65" target.  Use it for both compilation and
-# linking when available; older cc65 versions need the C64 runtime named
-# explicitly in the link step (and are not recommended; see README.md).
-CC65_VERSION := $(shell $(CC65) --version 2>&1 | sed -n 's/.*V\([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p' | head -n 1)
-CC65_MAJOR := $(word 1,$(CC65_VERSION))
-CC65_MINOR := $(word 2,$(CC65_VERSION))
-CC65_MODERN := $(shell echo '$(CC65_MAJOR) $(CC65_MINOR)' | awk '{ if ($$1 > 2 || ($$1 == 2 && $$2 >= 19)) print "yes"; else print "no" }')
+# The cc65 "mega65" target is newer than the V2.19 release tag, so probe the
+# installed toolchain instead of relying on its version string.  Use it for
+# both compilation and linking when available; older cc65 versions fall back
+# to the C64 target and need the C64 runtime named explicitly when linking
+# (not recommended; see README.md).
+CC65_HAS_MEGA65 := $(shell $(CL65) --list-targets 2>/dev/null | tr ' ' '\n' | grep -qx mega65 && echo yes)
 
-ifeq ($(CC65_MODERN),yes)
+ifeq ($(CC65_HAS_MEGA65),yes)
 CFLAGS_CC65 = -O -Oi -Or -Os -Cl -t mega65 -I include -I include/mega65
-CAFLAGS_CC65 = -t mega65
+CAFLAGS_CC65 = -t mega65 -D MEGA65_TARGET
 LDFLAGS_CC65 = -t mega65 -C mega65.cfg
 EXTRA_LIBS =
 else

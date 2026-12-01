@@ -10,12 +10,12 @@ Ported to the MEGA65 from the Amiga version (https://github.com/zeropolis79/PETS
 - **D81 Disk Image Generation**: Packaged onto a `.d81` disk with `cc1541`, then verified with VICE's `c1541`.
 
 ## Requirements
-- **cc65 2.19 or newer** (the `mega65` target is used for both compiling and linking).
+- **cc65 with the `mega65` target** (current upstream master; the `V2.19` release tag predates the target). Check with `cl65 --list-targets | grep mega65`. Older toolchains fall back to the C64 target and are not recommended.
 - **cc1541 4.0 or newer with D81 support** (4.2 recommended) for D81 creation.
 - **VICE `c1541`** to verify the resulting disk directory.
 - Optional: `oscar64` (the Makefile uses `-tm=mega65`).
 
-The bundled `lib/libmega65.a` was built from MEGA65 libc with an older cc65. `mega65.cfg` provides a zeropage alias so the archive still links with cc65 2.19+. New code should prefer the `mega65` target runtime.
+The bundled `lib/libmega65.a` was built from MEGA65 libc with an older cc65. `mega65.cfg` provides a zeropage alias so the archive links with current cc65. New code should prefer the `mega65` target runtime.
 
 ## Required game assets
 
