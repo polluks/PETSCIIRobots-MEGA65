@@ -1,8 +1,8 @@
 # Makefile for Attack of the PETSCII Robots - MEGA65 Port
 
 # Build options
-COMPILER ?= cc65
-# Options: cc65 or oscar64
+COMPILER ?= oscar64
+# Options: oscar64 or cc65
 
 # CC65 Toolchain
 CC65 = cc65
@@ -23,19 +23,20 @@ OSCAR_INC ?= /usr/local/include/oscar64
 CC65_HAS_MEGA65 := $(shell $(CL65) --list-targets 2>/dev/null | tr ' ' '\n' | grep -qx mega65 && echo yes)
 
 ifeq ($(CC65_HAS_MEGA65),yes)
-CFLAGS_CC65 = -O -Oi -Or -Os -Cl -t mega65 -I include -I include/mega65
+CFLAGS_CC65 = -O -Oi -Or -Os -Cl -t mega65 -DPLATFORM_MODULE_BASED_AUDIO -I include -I include/mega65
 CAFLAGS_CC65 = -t mega65 -D MEGA65_TARGET
 LDFLAGS_CC65 = -t mega65 -C mega65.cfg
+CC65_SRCS = src/mega65_startup.s src/peppito.s
 EXTRA_LIBS =
 else
 CFLAGS_CC65 = -O -Oi -Or -Os -Cl -t c64 -I include -I include/mega65
 CAFLAGS_CC65 = -t c64
 LDFLAGS_CC65 = -t c64 -C mega65.cfg
+CC65_SRCS = src/mega65_startup.s
 EXTRA_LIBS = c64.lib
 endif
 
 SRCS = src/petrobots.c src/PlatformMega65.c src/tileset_data.c
-CC65_SRCS = src/mega65_startup.s
 HEADERS = $(wildcard include/*.h include/mega65/*.h)
 OBJS = $(SRCS:.c=.o) $(CC65_SRCS:.s=.o)
 LIBS = lib/libmega65.a

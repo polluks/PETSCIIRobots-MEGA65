@@ -657,7 +657,7 @@ void TOGGLE_MUSIC()
         PRINT_INFO(MSG_MUSICOFF);
         MUSIC_ON = 0;
 #ifdef PLATFORM_MODULE_BASED_AUDIO
-        platform->playModule(PlatformModuleSoundFX);
+        platform->playModule(ModuleSoundFX);
 #else
         platform->stopNote(); // turn off sound
 #endif
@@ -671,7 +671,7 @@ void TOGGLE_MUSIC()
 void START_IN_GAME_MUSIC()
 {
 #ifdef PLATFORM_MODULE_BASED_AUDIO
-    platform->playModule(MUSIC_ON == 1 ? LEVEL_MUSIC[SELECTED_MAP] : PlatformModuleSoundFX);
+    platform->playModule(MUSIC_ON == 1 ? LEVEL_MUSIC[SELECTED_MAP] : ModuleSoundFX);
 #else
     MUSIC_ON = 1;
     if (SOUND_EFFECT == 0xFF) { // FF=NO sound effect in progress
@@ -687,20 +687,20 @@ void START_IN_GAME_MUSIC()
 
 #ifdef PLATFORM_MODULE_BASED_AUDIO
 PlatformModule LEVEL_MUSIC[] = {
-    PlatformModuleInGame1,
-    PlatformModuleInGame2,
-    PlatformModuleInGame3,
-    PlatformModuleInGame4,
-    PlatformModuleInGame1,
-    PlatformModuleInGame2,
-    PlatformModuleInGame3,
-    PlatformModuleInGame4,
-    PlatformModuleInGame1,
-    PlatformModuleInGame2,
-    PlatformModuleInGame3,
-    PlatformModuleInGame4,
-    PlatformModuleInGame1,
-    PlatformModuleInGame2
+    ModuleInGame1,
+    ModuleInGame2,
+    ModuleInGame3,
+    ModuleInGame4,
+    ModuleInGame1,
+    ModuleInGame2,
+    ModuleInGame3,
+    ModuleInGame4,
+    ModuleInGame1,
+    ModuleInGame2,
+    ModuleInGame3,
+    ModuleInGame4,
+    ModuleInGame1,
+    ModuleInGame2
 };
 #else
 uint8_t LEVEL_MUSIC[] = { 0,1,2,0,1,2,0,1,2,0,1,2,0,1 };
@@ -2455,7 +2455,7 @@ void GAME_OVER()
     platform->clearKeyBuffer(); // CLEAR KEYBOARD BUFFER
     platform->stopModule();
     if (MUSIC_ON == 1) {
-        platform->loadModule(UNIT_TYPE[0] != 0 ? PlatformModuleWin : PlatformModuleLose);
+        platform->loadModule(UNIT_TYPE[0] != 0 ? ModuleWin : ModuleLose);
     }
 #else
     KEYTIMER = 100;
@@ -2514,7 +2514,7 @@ void DISPLAY_WIN_LOSE()
         }
 #ifdef PLATFORM_MODULE_BASED_AUDIO
         if (MUSIC_ON == 1) {
-            platform->playModule(PlatformModuleWin);
+            platform->playModule(ModuleWin);
         }
 #else
         PLAY_SOUND(18); // win music
@@ -2526,7 +2526,7 @@ void DISPLAY_WIN_LOSE()
         }
 #ifdef PLATFORM_MODULE_BASED_AUDIO
         if (MUSIC_ON == 1) {
-            platform->playModule(PlatformModuleLose);
+            platform->playModule(ModuleLose);
         }
 #else
         PLAY_SOUND(19); // LOSE music
@@ -2673,7 +2673,7 @@ void INTRO_SCREEN()
 void START_INTRO_MUSIC()
 {
 #ifdef PLATFORM_MODULE_BASED_AUDIO
-    platform->playModule(MUSIC_ON == 1 ? PlatformModuleIntro : PlatformModuleSoundFX);
+    platform->playModule(MUSIC_ON == 1 ? ModuleIntro : ModuleSoundFX);
 #else
     DATA_LINE = 0;
     SOUND_EFFECT = 0xFF;

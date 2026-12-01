@@ -199,6 +199,9 @@ static void m65_poke(uint16_t address, uint8_t value)
 #define PEEK(X) m65_peek((uint16_t)(X))
 #define POKE(X, Y) m65_poke((uint16_t)(X), (uint8_t)(Y))
 
+#ifndef PLATFORM_MODULE_BASED_AUDIO
+/* The MOD instrument/pattern parsers only run on the built-in music engine,
+ * which the modern cc65 build replaces with peppito. */
 static uint8_t m65_lpeek(uint32_t address)
 {
     uint8_t value;
@@ -207,6 +210,7 @@ static uint8_t m65_lpeek(uint32_t address)
     m65_bank_all_ram();
     return value;
 }
+#endif
 
 static void m65_lpoke(uint32_t address, uint8_t value)
 {
@@ -755,6 +759,20 @@ static void m65_writeToScreenMemoryColor(address_t address, uint8_t value, uint8
     }
 }
 
+#ifdef PLATFORM_MODULE_BASED_AUDIO
+/* Peppito MOD playback driver (src/peppito.s).  The driver talks to the
+ * MEGA65 audio DMA and multiplier registers directly, so callers must make
+ * the I/O page visible for the duration of each call. */
+extern void peppitoInit(void);
+extern void peppitoPlay(void);
+extern void peppitoStop(void);
+extern volatile unsigned short adrPepMODL;
+extern volatile unsigned short adrPepMODH;
+#endif
+
+static bool mod_playing = false;
+static bool module_loaded = false;
+
 static void m65_playNote(uint8_t note)
 {
     uint16_t frequency = m65_multiply((uint16_t)note + 9, 40);
@@ -770,13 +788,18 @@ static void m65_stopNote(void)
 {
     POKE(SID_VOICE1 + 4, 0x10); // release gate
 
-    /* Clear the enable bits (bit 7) on all four audio DMA channels. */
-    POKE(0xD720, (uint8_t)(PEEK(0xD720) & 0x7f));
-    POKE(0xD730, (uint8_t)(PEEK(0xD730) & 0x7f));
-    POKE(0xD740, (uint8_t)(PEEK(0xD740) & 0x7f));
-    POKE(0xD750, (uint8_t)(PEEK(0xD750) & 0x7f));
+    /* A module owns the audio DMA channels; never silence it just because a
+     * SID note or a platform "stop note" request arrived. */
+    if (!mod_playing) {
+        /* Clear the enable bits (bit 7) on all four audio DMA channels. */
+        POKE(0xD720, (uint8_t)(PEEK(0xD720) & 0x7f));
+        POKE(0xD730, (uint8_t)(PEEK(0xD730) & 0x7f));
+        POKE(0xD740, (uint8_t)(PEEK(0xD740) & 0x7f));
+        POKE(0xD750, (uint8_t)(PEEK(0xD750) & 0x7f));
+    }
 }
 
+#ifndef PLATFORM_MODULE_BASED_AUDIO
 #define MAX_INSTRUMENTS 32
 static unsigned short instrument_lengths[MAX_INSTRUMENTS];
 static unsigned short instrument_loopstart[MAX_INSTRUMENTS];
@@ -788,7 +811,7 @@ static unsigned char song_length = 0;
 static unsigned char current_pattern = 0;
 static unsigned char current_pattern_pos = 0;
 static unsigned short song_offset = 1084;
-static bool mod_playing = false;
+#endif
 
 static void audioxbar_setcoefficient(uint8_t n, uint8_t value)
 {
@@ -806,9 +829,20 @@ static void audioxbar_setcoefficient(uint8_t n, uint8_t value)
 static void m65_loadModule(PlatformModule module)
 {
     const char* modname;
+#ifndef PLATFORM_MODULE_BASED_AUDIO
     uint8_t i;
     uint8_t max_pattern = 0;
     uint32_t sample_data_start;
+#endif
+
+    module_loaded = false;
+
+#ifdef PLATFORM_MODULE_BASED_AUDIO
+    /* Stop any current playback before overwriting the module buffer. */
+    m65_bank_io();
+    peppitoStop();
+    m65_bank_all_ram();
+#endif
 
     switch (module) {
     case ModuleSoundFX:   modname = "mod.soundfx"; break;
@@ -853,6 +887,15 @@ static void m65_loadModule(PlatformModule module)
     }
 #endif
 
+#ifdef PLATFORM_MODULE_BASED_AUDIO
+    adrPepMODL = (unsigned short)(MOD_LOAD_ADDR & 0xffffUL);
+    adrPepMODH = (unsigned short)(MOD_LOAD_ADDR >> 16);
+
+    /* Peppito parses the instrument, pattern and sample tables itself. */
+    m65_bank_io();
+    peppitoInit();
+    m65_bank_all_ram();
+#else
     for (i = 0; i < 31; i++) {
         uint8_t h0 = m65_lpeek(MOD_LOAD_ADDR + 0x14 + i * 30 + 22);
         uint8_t h1 = m65_lpeek(MOD_LOAD_ADDR + 0x14 + i * 30 + 23);
@@ -883,28 +926,51 @@ static void m65_loadModule(PlatformModule module)
 
     current_pattern = song_pattern_list[0];
     current_pattern_pos = 0;
+#endif
+
+    module_loaded = true;
 }
 
 static void m65_playModule(PlatformModule module)
 {
     m65_loadModule(module);
+#ifdef PLATFORM_MODULE_BASED_AUDIO
+    /* Only arm the frame hook once the file was loaded and parsed. */
+    mod_playing = module_loaded;
+#else
     mod_playing = true;
+#endif
 }
 
 static void m65_pauseModule(void)
 {
     mod_playing = false;
+#ifdef PLATFORM_MODULE_BASED_AUDIO
+    /* Peppito owns $D711 and the four audio DMA channels. */
+    m65_bank_io();
+    peppitoStop();
+    m65_bank_all_ram();
+#else
     m65_stopNote();
+#endif
 }
 
 static void m65_stopModule(void)
 {
     mod_playing = false;
+#ifdef PLATFORM_MODULE_BASED_AUDIO
+    m65_bank_io();
+    peppitoStop();
+    m65_bank_all_ram();
+#else
     m65_stopNote();
+#endif
 }
 
 static void m65_playSample(uint8_t sample)
 {
+    /* The MEGA65 port has no per-effect sample bank.  Music and effects are
+     * MOD files, so there is nothing to trigger here. */
     (void)sample;
 }
 
@@ -921,6 +987,14 @@ static void m65_renderFrame(bool waitForNextFrame)
     if (user_interrupt) {
         user_interrupt();
     }
+#ifdef PLATFORM_MODULE_BASED_AUDIO
+    if (mod_playing) {
+        /* Peppito advances one 50 Hz tick per rendered frame. */
+        m65_bank_io();
+        peppitoPlay();
+        m65_bank_all_ram();
+    }
+#endif
     sync_screen();
 }
 

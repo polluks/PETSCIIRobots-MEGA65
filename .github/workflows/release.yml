@@ -45,7 +45,9 @@ jobs:
 
       - name: Build PETRobots.d81
         run: |
-          make
+          # Release builds use the cc65 toolchain with the MEGA65 target; the
+          # Makefile default is oscar64 for local development.
+          make COMPILER=cc65
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
