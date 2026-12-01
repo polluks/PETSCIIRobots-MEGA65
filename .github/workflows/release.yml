@@ -23,8 +23,9 @@ jobs:
           git -C /tmp/cc65 remote add origin https://github.com/cc65/cc65.git
           git -C /tmp/cc65 fetch --depth 1 origin d8a486acdef93ea1ba432a6a35b96cf1b797bda5
           git -C /tmp/cc65 checkout FETCH_HEAD
-          make -C /tmp/cc65 -j"$(nproc)"
+          make -C /tmp/cc65 -j"$(nproc)" PREFIX=/usr/local
           sudo make -C /tmp/cc65 install PREFIX=/usr/local
+          test -f /usr/local/share/cc65/include/stdint.h
           curl -fsSL -o /tmp/cc1541.tar.gz \
             https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/cc1541/4.2-1build2/cc1541_4.2.orig.tar.gz
           tar -xzf /tmp/cc1541.tar.gz -C /tmp
