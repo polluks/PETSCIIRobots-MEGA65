@@ -60,7 +60,8 @@ This also removes `release/`.
 
 ## Running
 On MEGA65 hardware or in an emulator such as Xemu (`xmega65`):
-- Mount or load `PETRobots.d81`, or run `PETRobots.prg` if the assets are already present on the mounted disk.
+- Mount `PETRobots.d81`; the game starts automatically from `AUTOBOOT.C65`.
+- Alternatively, run `PETRobots.prg` if the assets are already present on the mounted disk.
 
 ## Controls
 - **Movement**: `I` `J` `K` `L` or Joystick Port 2
