@@ -15,7 +15,12 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cc65 vice
+          sudo apt-get install -y build-essential vice
+          # Ubuntu's packaged cc65 is older than 2.19 and lacks the mega65
+          # target.  Build the required release from upstream instead.
+          git clone --depth 1 --branch V2.19 https://github.com/cc65/cc65.git /tmp/cc65
+          make -C /tmp/cc65 -j"$(nproc)"
+          sudo make -C /tmp/cc65 install
           curl -fsSL -o /tmp/cc1541.tar.gz \
             https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/cc1541/4.2-1build2/cc1541_4.2.orig.tar.gz
           tar -xzf /tmp/cc1541.tar.gz -C /tmp
@@ -34,7 +39,7 @@ jobs:
           make
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           files: |
             PETRobots.prg
